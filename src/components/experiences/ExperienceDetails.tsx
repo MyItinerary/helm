@@ -47,7 +47,7 @@ export default function ExperienceDetails({ data }: { data: Experience }) {
     <>
       <h6 className="text-uppercase text-muted small mb-2">Basic Info</h6>
       <Row className="mb-2">
-        <Col md={8}><strong>Headline:</strong> {data.headline || '—'}</Col>
+        <Col md={8}><strong>Short description:</strong> {data.headline || '—'}</Col>
         <Col md={4}>
           <StatusBadge status={data.status} />
           {data.is_featured && <Badge bg="warning" className="ms-2">Featured</Badge>}
@@ -60,6 +60,23 @@ export default function ExperienceDetails({ data }: { data: Experience }) {
         {[data.city, data.country].filter(Boolean).join(', ') || '—'}
         {data.latitude != null && data.longitude != null && ` (${data.latitude}, ${data.longitude})`}
       </p>
+      {data.locations && data.locations.length > 0 && (
+        <div className="mb-3">
+          <strong>Places ({data.locations.length})</strong>
+          <ol className="small text-muted mb-0 ps-3">
+            {data.locations.map((place, i) => (
+              // Places can share a name; the position is their identity.
+              // eslint-disable-next-line react/no-array-index-key
+              <li key={i}>
+                {place.name}
+                {i === 0 && ' (main meeting point)'}
+                {[place.area, place.city].filter(Boolean).length > 0 && ` · ${[place.area, place.city].filter(Boolean).join(', ')}`}
+                {place.latitude != null && place.longitude != null && ` (${place.latitude}, ${place.longitude})`}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
 
       <h6 className="text-uppercase text-muted small mb-2 mt-3">Schedule</h6>
       <p className="mb-3">
