@@ -209,6 +209,9 @@ export interface Experience {
   // Public, unlike meeting_instructions.
   meeting_landmark?: string | null
   meeting_photo_url?: string | null
+  // Every place, the main meeting point first (the website saves these).
+  // Null when there's only the meeting point above.
+  locations?: ExperienceLocation[] | null
   // One item per entry; highlights replaces what_you_will_do.
   highlights?: string[] | null
   what_to_bring_items?: string[] | null
@@ -224,6 +227,14 @@ export interface Experience {
   review_note?: string | null
   created_at: string
   updated_at?: string
+}
+
+export interface ExperienceLocation {
+  name: string
+  latitude?: number | null
+  longitude?: number | null
+  city?: string | null
+  area?: string | null
 }
 
 export interface ItineraryStep {

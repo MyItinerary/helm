@@ -27,7 +27,7 @@ import ExperiencePricingManager, {
 } from './ExperiencePricingManager'
 import ExperienceImagesField from './ExperienceImagesField'
 import PreviewButton from './PreviewButton'
-import InterestTagsField from './InterestTagsField'
+import InterestTagsField, { orderInterestTags } from './InterestTagsField'
 import FitLogisticsSection, {
   fitLogisticsPayload, fitLogisticsProblem, toFitLogistics, type FitLogistics,
 } from './FitLogisticsSection'
@@ -36,18 +36,21 @@ import MeetingPhotoField from './MeetingPhotoField'
 import NeedsDetailsPanel from './NeedsDetailsPanel'
 import { missingForPublish } from '@/utils/publish'
 
-// The "Category" select writes one of these into headline; the mobile app groups
-// experiences by it. Interest tags come from the live interest categories instead.
-const INTEREST_OPTIONS = [
-  { id: 'food', label: 'Local food & drinks' },
-  { id: 'culture', label: 'Culture & history' },
-  { id: 'nature', label: 'Nature & outdoors' },
-  { id: 'nightlife', label: 'Nightlife & music' },
-  { id: 'art', label: 'Art & creativity' },
-  { id: 'wellness', label: 'Wellness & calm' },
-  { id: 'street_life', label: 'Street life' },
-  { id: 'events', label: 'Events & live shows' },
-]
+// headline is the short description, as on the website. Helm used to write one
+// of these category ids into it instead, and the mobile app still groups
+// experiences by them, so the form says so when a listing still has one.
+const LEGACY_HEADLINE_CATEGORIES: Record<string, string> = {
+  food: 'Local food & drinks',
+  culture: 'Culture & history',
+  nature: 'Nature & outdoors',
+  nightlife: 'Nightlife & music',
+  art: 'Art & creativity',
+  wellness: 'Wellness & calm',
+  street_life: 'Street life',
+  events: 'Events & live shows',
+}
+// itin's limit on headline.
+const MAX_SHORT_DESCRIPTION = 500
 // energy_level, budget_range, comfort_level, and social_style are admin-editable
 // categories (see the Categories admin page) — their option lists are fetched
 // live via useCategoryOptions() below rather than hardcoded here.
@@ -61,7 +64,7 @@ const REFUND_POLICY_OPTIONS = [
 const CURRENCY_OPTIONS = ['NGN', 'USD', 'GBP']
 const DURATION_HOUR_OPTIONS = Array.from({ length: 25 }, (_, i) => String(i))
 const DURATION_MIN_OPTIONS = ['0', '15', '30', '45']
-const MAX_DESCRIPTION_WORDS = 300
+const MAX_DESCRIPTION_WORDS = 500
 const countWords = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0)
 
 const emptyForm = {
@@ -235,7 +238,12 @@ export default function ExperienceForm({ mode, experienceId, initialValues }: Ex
   const energyOptions = categoriesByType.energy_level ?? []
   const budgetOptions = categoriesByType.budget_level ?? []
   const comfortOptions = categoriesByType.comfort_level ?? []
-  const interestCategories = (categoriesByType.interest ?? []).filter((c) => c.is_active)
+  const allInterestCategories = categoriesByType.interest ?? []
+  const interestCategories = allInterestCategories.filter((c) => c.is_active)
+  // Pickup guests are met at the meeting point, so they need the photo and instructions.
+  const meetingDetailsRequired = form.fit.pickup_available
+  // Places the website saved besides the main meeting point; moving the pin here clears them.
+  const savedLocations = initialValues?.locations ?? []
 
   // Sessions lasting several days can only start at one time.
   const multiDay = sessionLengthDays(form) > 1
@@ -269,6 +277,8 @@ export default function ExperienceForm({ mode, experienceId, initialValues }: Ex
   })
   // Rules itin enforces on save, checked here so the button says why.
   const detailsProblem = fitLogisticsProblem(form.fit)
+    ?? (meetingDetailsRequired && (!form.meeting_photo_url || !form.meeting_instructions.trim())
+      ? 'Pickup is ticked, so add a meeting photo and meeting instructions, or untick pickup.' : null)
     ?? (form.refund_policy === 'full_refund_until' && !form.free_cancellation_hours
       ? 'Add how many hours before the start guests can cancel for a full refund.' : null)
   // Upcoming bookings the last save would strand; the admin is asked to confirm.
@@ -290,7 +300,9 @@ export default function ExperienceForm({ mode, experienceId, initialValues }: Ex
           : undefined,
         group_size_min: form.group_size_min ? Number(form.group_size_min) : undefined,
         group_size_max: form.group_size_max ? Number(form.group_size_max) : undefined,
-        interest_tags: form.interest_tags.length ? form.interest_tags : undefined,
+        // Each category's slug before its subcategories', as the website saves them.
+        interest_tags: form.interest_tags.length
+          ? orderInterestTags(allInterestCategories, form.interest_tags) : undefined,
         energy_level: form.energy_level || undefined,
         budget_range: form.budget_range || undefined,
         social_style: form.social_style.length ? form.social_style : undefined,
@@ -348,7 +360,7 @@ export default function ExperienceForm({ mode, experienceId, initialValues }: Ex
         cancellation_policy: form.cancellation_policy || undefined,
         meeting_landmark: form.meeting_landmark.trim() || undefined,
         meeting_photo_url: form.meeting_photo_url || undefined,
-        meeting_instructions: form.meeting_instructions || undefined,
+        meeting_instructions: form.meeting_instructions.trim() || undefined,
         ...fitLogisticsPayload(form.fit),
         // Always sent, so removing every step clears the itinerary.
         itinerary: form.itinerary
@@ -499,23 +511,30 @@ export default function ExperienceForm({ mode, experienceId, initialValues }: Ex
       <Card>
         <CardBody>
           <h6 className="text-uppercase text-muted small mb-3">Basic Info</h6>
-          <Row>
-            <Col md={6}>
-              <Form.Group className="mb-3">
-                <Form.Label>Title *</Form.Label>
-                <Form.Control value={form.title} onChange={set('title')} placeholder="Street food tour of Lagos" />
-              </Form.Group>
-            </Col>
-            <Col md={6}>
-              <Form.Group className="mb-3">
-                <Form.Label>Category</Form.Label>
-                <Form.Select value={form.headline} onChange={setSelect('headline')}>
-                  <option value="">Select…</option>
-                  {INTEREST_OPTIONS.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-                </Form.Select>
-              </Form.Group>
-            </Col>
-          </Row>
+          <Form.Group className="mb-3">
+            <Form.Label>Title *</Form.Label>
+            <Form.Control value={form.title} onChange={set('title')} placeholder="Street food tour of Lagos" />
+          </Form.Group>
+          <Form.Group className="mb-3">
+            <Form.Label>Short description</Form.Label>
+            <Form.Control
+              as="textarea"
+              rows={2}
+              maxLength={MAX_SHORT_DESCRIPTION}
+              value={form.headline}
+              onChange={set('headline')}
+              placeholder="One or two lines that sell the experience"
+            />
+            <Form.Text className="text-muted d-block">
+              Shown under the title on the website. {form.headline.length}/{MAX_SHORT_DESCRIPTION}
+            </Form.Text>
+            {LEGACY_HEADLINE_CATEGORIES[form.headline] && (
+              <Form.Text className="text-warning d-block">
+                This is an old category value (&quot;{LEGACY_HEADLINE_CATEGORIES[form.headline]}&quot;), not a description.
+                The mobile app still groups listings by it, so replacing it moves this listing out of that group in the app.
+              </Form.Text>
+            )}
+          </Form.Group>
           <Form.Group className="mb-3">
             <Form.Label>Description</Form.Label>
             <Form.Control as="textarea" rows={6} value={form.description} onChange={setDescription} />
@@ -580,6 +599,11 @@ export default function ExperienceForm({ mode, experienceId, initialValues }: Ex
           <Form.Text className="text-muted d-block mb-3">
             The pin is where guests meet you. The listing only shows the area; the exact pin goes to guests once they&apos;ve booked.
           </Form.Text>
+          {savedLocations.length > 1 && (
+            <Alert variant="info" className="small py-2">
+              This listing has {savedLocations.length} places, set on the website. Moving the pin here clears the other places and keeps only the main meeting point.
+            </Alert>
+          )}
           <Form.Group className="mb-3">
             <Form.Label>Meeting landmark *</Form.Label>
             <Form.Control
@@ -593,12 +617,13 @@ export default function ExperienceForm({ mode, experienceId, initialValues }: Ex
             </Form.Text>
           </Form.Group>
           <MeetingPhotoField
+            required={meetingDetailsRequired}
             url={form.meeting_photo_url}
             onChange={(meeting_photo_url) => setForm((f) => ({ ...f, meeting_photo_url }))}
             onUploadingChange={setIsUploadingImages}
           />
           <Form.Group className="mb-3">
-            <Form.Label>Meeting instructions (optional)</Form.Label>
+            <Form.Label>Meeting instructions {meetingDetailsRequired ? '*' : '(optional)'}</Form.Label>
             <Form.Control
               as="textarea"
               rows={2}
@@ -607,7 +632,10 @@ export default function ExperienceForm({ mode, experienceId, initialValues }: Ex
               onChange={set('meeting_instructions')}
               placeholder="e.g. Wait by the blue gate at the jetty and call on arrival"
             />
-            <Form.Text className="text-muted">Private: only guests with a confirmed booking see this.</Form.Text>
+            <Form.Text className="text-muted">
+              Private: only guests with a confirmed booking see this.
+              {meetingDetailsRequired && ' Required because pickup is ticked.'}
+            </Form.Text>
           </Form.Group>
 
           <div className="d-flex justify-content-between align-items-baseline mb-3 mt-4">
@@ -828,18 +856,13 @@ export default function ExperienceForm({ mode, experienceId, initialValues }: Ex
           )}
 
           <h6 className="text-uppercase text-muted small mb-3 mt-4">Experience Tags</h6>
+          <InterestTagsField
+            categories={interestCategories}
+            loading={categoriesLoading}
+            value={form.interest_tags}
+            onChange={setMulti('interest_tags')}
+          />
           <Row>
-            <Col md={6}>
-              <Form.Group className="mb-3">
-                <Form.Label>Interest tags</Form.Label>
-                <InterestTagsField
-                  categories={interestCategories}
-                  loading={categoriesLoading}
-                  value={form.interest_tags}
-                  onChange={setMulti('interest_tags')}
-                />
-              </Form.Group>
-            </Col>
             <Col md={6}>
               <Form.Group className="mb-3">
                 <Form.Label>Social style</Form.Label>
