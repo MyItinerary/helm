@@ -253,7 +253,7 @@ export interface Booking {
   price_total?: string | number | null
   refunded_amount?: string | number | null
   currency?: string
-  payment_provider?: 'stripe' | 'paystack'
+  payment_provider?: 'stripe' | 'paystack' | 'nomba'
   // When the session starts (UTC). Null for bookings with no set time.
   requested_datetime?: string | null
   // When the session (all its days) ends (UTC), and the zone it runs in.
@@ -273,7 +273,7 @@ export interface Payment {
   booking_id: string
   amount: number
   currency: string
-  provider: 'stripe' | 'paystack'
+  provider: 'stripe' | 'paystack' | 'nomba'
   status: 'pending' | 'completed' | 'failed' | 'refunded'
   created_at: string
 }
@@ -388,4 +388,11 @@ export interface LoginResponse {
   access_token: string
   token_type: string
   role: AdminRole
+}
+
+export interface PaymentProviderSetting {
+  /** nomba takes every new booking; legacy = Paystack for NGN, Stripe otherwise. */
+  payment_provider: 'nomba' | 'legacy'
+  nomba_configured?: boolean
+  nomba_environment?: 'sandbox' | 'live'
 }
