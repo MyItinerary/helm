@@ -4,12 +4,14 @@ import {
   Alert, Button, Card, CardBody, CardHeader, Form, Spinner,
 } from 'react-bootstrap'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faGear, faLock } from '@fortawesome/free-solid-svg-icons'
-import { useMutation } from '@tanstack/react-query'
+import { faCreditCard, faGear, faLock } from '@fortawesome/free-solid-svg-icons'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import PasswordInput from '@/components/Form/PasswordInput'
 import { adminService } from '@/services/admin.service'
+import { useAuthStore } from '@/store/auth.store'
+import type { PaymentProviderSetting } from '@/types'
 
 function ChangePasswordCard() {
   const [currentPassword, setCurrentPassword] = useState('')
@@ -98,12 +100,106 @@ function ChangePasswordCard() {
   )
 }
 
+const PROVIDER_OPTIONS: { value: PaymentProviderSetting['payment_provider']; label: string; help: string }[] = [
+  {
+    value: 'nomba',
+    label: 'Nomba',
+    help: 'Every new booking pays through Nomba, in any currency. International cards only work once Nomba has enabled them on the account.',
+  },
+  {
+    value: 'legacy',
+    label: 'Paystack and Stripe',
+    help: 'New NGN bookings pay through Paystack and every other currency through Stripe.',
+  },
+]
+
+function PaymentProviderCard() {
+  const queryClient = useQueryClient()
+  const isSuperAdmin = useAuthStore((s) => s.role) === 'superadmin'
+  const [error, setError] = useState('')
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['payment-provider'],
+    queryFn: adminService.getPaymentProvider,
+  })
+
+  const { mutate, isPending } = useMutation({
+    mutationFn: (value: PaymentProviderSetting['payment_provider']) => adminService.setPaymentProvider(value),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['payment-provider'], updated)
+      setError('')
+      toast.success('Payment provider updated. New bookings use it straight away.')
+    },
+    onError: (err: unknown) => {
+      const message = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
+      setError(message ?? 'Failed to update the payment provider')
+    },
+  })
+
+  return (
+    <Card className="mb-4">
+      <CardHeader>
+        <FontAwesomeIcon icon={faCreditCard} className="me-2" />
+        Payment provider
+      </CardHeader>
+      <CardBody>
+        {error && (
+          <Alert variant="danger" dismissible onClose={() => setError('')}>
+            {error}
+          </Alert>
+        )}
+        {isLoading || !data ? (
+          <Spinner size="sm" />
+        ) : (
+          <>
+            {data.nomba_configured === false && (
+              <Alert variant="warning">
+                Nomba credentials are not set on the server yet, so Nomba checkouts will fail.
+              </Alert>
+            )}
+            {data.nomba_environment && (
+              <p className="text-muted">
+                Nomba is connected to its <strong>{data.nomba_environment}</strong> environment.
+              </p>
+            )}
+            <Form>
+              {PROVIDER_OPTIONS.map((option) => (
+                <Form.Check
+                  key={option.value}
+                  type="radio"
+                  id={`payment-provider-${option.value}`}
+                  name="payment-provider"
+                  className="mb-3"
+                  disabled={!isSuperAdmin || isPending}
+                  checked={data.payment_provider === option.value}
+                  onChange={() => mutate(option.value)}
+                  label={(
+                    <>
+                      <strong>{option.label}</strong>
+                      <div className="text-muted small">{option.help}</div>
+                    </>
+                  )}
+                />
+              ))}
+            </Form>
+            {!isSuperAdmin && (
+              <p className="text-muted small mb-0">Only superadmins can change this.</p>
+            )}
+          </>
+        )}
+      </CardBody>
+    </Card>
+  )
+}
+
 export default function SettingsPage() {
   return (
     <div>
       <h4 className="mb-4">Settings</h4>
 
       <ChangePasswordCard />
+
+      <PaymentProviderCard />
 
       <Card>
         <CardHeader>

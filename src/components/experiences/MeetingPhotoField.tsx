@@ -10,12 +10,16 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024
 
 interface Props {
   url: string
+  // Required when pickup is ticked.
+  required?: boolean
   onChange: (url: string) => void
   onUploadingChange?: (uploading: boolean) => void
 }
 
 /** One public photo of the meeting point, e.g. the gate or the entrance. */
-export default function MeetingPhotoField({ url, onChange, onUploadingChange }: Props) {
+export default function MeetingPhotoField({
+  url, onChange, onUploadingChange, required = false,
+}: Props) {
   const [uploading, setUploading] = useState(false)
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -41,7 +45,7 @@ export default function MeetingPhotoField({ url, onChange, onUploadingChange }: 
 
   return (
     <Form.Group className="mb-3">
-      <Form.Label>Meeting photo (optional)</Form.Label>
+      <Form.Label>Meeting photo {required ? '*' : '(optional)'}</Form.Label>
       {url && (
         <div className="d-flex align-items-center gap-2 mb-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -55,6 +59,7 @@ export default function MeetingPhotoField({ url, onChange, onUploadingChange }: 
       </div>
       <Form.Text className="text-muted">
         Public. Shown above the map so guests can spot the meeting point. Images up to 10 MB.
+        {required && ' Required because pickup is ticked.'}
       </Form.Text>
     </Form.Group>
   )
