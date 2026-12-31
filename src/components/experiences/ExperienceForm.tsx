@@ -3,12 +3,14 @@
 import {
   Alert, Button, Card, CardBody, Col, Form, ListGroup, Modal, Row, Spinner,
 } from 'react-bootstrap'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { experienceService, orphanedBookings } from '@/services/experience.service'
 import { apiErrorDetail } from '@/services/pricing.service'
+import { guideService } from '@/services/guide.service'
+import { useFormDraft } from '@/hooks/use-form-draft'
 import {
   newLocationSession, placeDetails, searchLocation, type LocationSuggestion,
 } from '@/lib/geocoding'
@@ -286,6 +288,21 @@ export default function ExperienceForm({ mode, experienceId, initialValues }: Ex
   // Upcoming bookings the last save would strand; the admin is asked to confirm.
   const [strandedBookings, setStrandedBookings] = useState<number | null>(null)
 
+  // Who the listing is attributed to. Blank: the admin's own MyJourny account.
+  const [organiserId, setOrganiserId] = useState('')
+  const { data: organisers } = useQuery({
+    queryKey: ['guides', 'organiser-options'],
+    queryFn: () => guideService.list({ limit: 100 }),
+    enabled: mode === 'create',
+  })
+
+  // A new listing is kept in this browser as it's filled in.
+  const draftKey = 'helm:experience-draft:new'
+  const draftValue = { form, organiserId, pricingDraft }
+  const { stored: storedDraft, clear: clearDraft } = useFormDraft(
+    draftKey, mode === 'create', draftValue, !dirty && !organiserId,
+  )
+
   const { mutate, isPending } = useMutation({
     mutationFn: ({ confirm = false }: { confirm?: boolean } = {}) => {
       const payload = {
@@ -386,10 +403,15 @@ export default function ExperienceForm({ mode, experienceId, initialValues }: Ex
       }
       // A new experience is created with all its pricing in one request, so
       // it's bookable straight away and a bad rule can't leave it half-priced.
-      return experienceService.create({ ...payload, ...pricingDraftPayload(pricingDraft) })
+      return experienceService.create({
+        ...payload,
+        ...pricingDraftPayload(pricingDraft),
+        guide_id: organiserId || undefined,
+      })
     },
     onSuccess: (saved) => {
       setStrandedBookings(null)
+      clearDraft()
       toast.success(mode === 'edit' ? 'Experience updated' : 'Experience created')
       queryClient.invalidateQueries({ queryKey: ['experiences'] })
       if (mode === 'edit' && experienceId) {
@@ -512,6 +534,22 @@ export default function ExperienceForm({ mode, experienceId, initialValues }: Ex
       </div>
 
       <NeedsDetailsPanel missing={missingDetails} live={initialValues?.status === 'ACTIVE'} />
+      {mode === 'create' && storedDraft && (
+        <Alert variant="info" className="small py-2 d-flex justify-content-between align-items-center">
+          <span>You have an unsaved draft of a new experience on this computer
+            {storedDraft.form.title ? <> (&ldquo;{storedDraft.form.title}&rdquo;)</> : null}.
+            Photos still uploading aren&apos;t kept.</span>
+          <span className="d-flex gap-2">
+            <Button size="sm" variant="primary" onClick={() => {
+              setForm({ ...toFormState(), ...storedDraft.form })
+              setOrganiserId(storedDraft.organiserId ?? '')
+              if (storedDraft.pricingDraft) setPricingDraft(storedDraft.pricingDraft)
+              clearDraft()
+            }}>Restore</Button>
+            <Button size="sm" variant="outline-secondary" onClick={clearDraft}>Discard</Button>
+          </span>
+        </Alert>
+      )}
       {mode === 'create' && missingDetails.length > 0 && (
         <p className="small text-muted">You can create it now; it&apos;s saved as inactive until these are added.</p>
       )}
@@ -519,6 +557,18 @@ export default function ExperienceForm({ mode, experienceId, initialValues }: Ex
       <Card>
         <CardBody>
           <h6 className="text-uppercase text-muted small mb-3">Basic Info</h6>
+          {mode === 'create' && (
+            <Form.Group className="mb-3">
+              <Form.Label>Organiser</Form.Label>
+              <Form.Select value={organiserId} onChange={(e) => setOrganiserId(e.target.value)}>
+                <option value="">MyJourny (my account)</option>
+                {(organisers?.items ?? []).map((g) => (
+                  <option key={g.id} value={g.id}>{g.display_name}{g.email ? ` (${g.email})` : ''}</option>
+                ))}
+              </Form.Select>
+              <Form.Text className="text-muted">Who the listing is shown under. If your admin email isn&apos;t linked to a MyJourny host account, pick one here.</Form.Text>
+            </Form.Group>
+          )}
           <Form.Group className="mb-3">
             <Form.Label>Title *</Form.Label>
             <Form.Control value={form.title} onChange={set('title')} placeholder="Street food tour of Lagos" />
@@ -1067,6 +1117,7 @@ export default function ExperienceForm({ mode, experienceId, initialValues }: Ex
               {isPending ? <Spinner size="sm" /> : (mode === 'edit' ? 'Save changes' : 'Create')}
             </Button>
             <Button variant="outline-secondary" onClick={() => router.back()}>Cancel</Button>
+            {mode === 'create' && <span className="small text-muted align-self-center">Your progress is kept on this computer.</span>}
           </div>
         </CardBody>
       </Card>
