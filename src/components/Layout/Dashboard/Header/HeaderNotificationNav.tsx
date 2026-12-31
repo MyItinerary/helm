@@ -1,8 +1,8 @@
 import HeaderTheme from '@/components/Layout/Dashboard/Header/HeaderTheme'
 import { getPreferredTheme } from '@/themes/theme'
 
-export default function HeaderNotificationNav() {
+export default async function HeaderNotificationNav() {
   return (
-    <HeaderTheme currentPreferredTheme={getPreferredTheme()} />
+    <HeaderTheme currentPreferredTheme={await getPreferredTheme()} />
   )
 }

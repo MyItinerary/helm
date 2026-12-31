@@ -1,11 +1,13 @@
 import { Col, Row } from 'react-bootstrap'
 import SetupPasswordForm from '@/app/(authentication)/admin/setup-password/setup-password'
 
-export default function Page({
+export default async function Page({
   searchParams,
 }: {
-  searchParams: { token?: string; email?: string }
+  searchParams: Promise<{ token?: string; email?: string }>
 }) {
+  const { token, email } = await searchParams
+
   return (
     <Row className="justify-content-center align-items-center px-3">
       <Col lg={7} xl={6}>
@@ -18,7 +20,7 @@ export default function Page({
               </p>
             </div>
 
-            <SetupPasswordForm token={searchParams.token} email={searchParams.email} />
+            <SetupPasswordForm token={token} email={email} />
           </Col>
           <Col
             md={5}

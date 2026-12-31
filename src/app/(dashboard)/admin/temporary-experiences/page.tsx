@@ -16,6 +16,7 @@ import { useQuery } from '@tanstack/react-query'
 import { temporaryExperiencesService } from '@/services/temporaryExperiences.service'
 import { TemporaryExperienceStatus } from '@/types'
 import Link from 'next/link'
+import { safeHttpUrl } from '@/lib/safe-url'
 import StatusBadge from '@/components/ui/StatusBadge'
 
 export default function TemporaryExperiencesPage() {
@@ -126,8 +127,8 @@ export default function TemporaryExperiencesPage() {
                     <Link href={`/admin/temporary-experiences/${ex.id}`} passHref>
                       <Button variant="outline-primary" size="sm" className="me-2">Review</Button>
                     </Link>
-                    {ex.social_media_url && (
-                      <Button variant="outline-secondary" size="sm" href={ex.social_media_url} target="_blank" rel="noopener noreferrer">Source</Button>
+                    {safeHttpUrl(ex.social_media_url) && (
+                      <Button variant="outline-secondary" size="sm" href={safeHttpUrl(ex.social_media_url)} target="_blank" rel="noopener noreferrer">Source</Button>
                     )}
                   </td>
                 </tr>

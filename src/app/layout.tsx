@@ -12,9 +12,9 @@ export const metadata = {
   description: 'Admin portal for MyJourny platform',
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-bs-theme={getTheme()}>
+    <html lang="en" data-bs-theme={await getTheme()}>
       <body>
         <Providers>
           <ProgressBar />

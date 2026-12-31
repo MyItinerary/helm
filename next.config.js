@@ -22,14 +22,29 @@ const nextConfig = {
   sassOptions: {
     includePaths: [path.join(__dirname, 'styles')],
   },
+  // Nothing in helm uses the image optimizer for outside images, so none are allowed.
   images: {
-    remotePatterns: [
+    remotePatterns: [],
+  },
+  async headers() {
+    return [
       {
-        protocol: 'https',
-        hostname: 'img.pokemondb.net',
-        port: '',
+        source: '/:path*',
+        headers: [
+          // Nobody should frame the admin portal (clickjacking).
+          { key: 'X-Frame-Options', value: 'DENY' },
+          {
+            key: 'Content-Security-Policy',
+            value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+          },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          // The invite link carries a token in the URL: don't pass it on.
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+        ],
       },
-    ],
+    ]
   },
 }
 
