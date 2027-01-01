@@ -6,6 +6,7 @@ import { Card, Col, Row, Spinner } from 'react-bootstrap'
 import { temporaryExperiencesService } from '@/services/temporaryExperiences.service'
 import TemporaryExperienceForm from '@/components/experiences/TemporaryExperienceForm'
 import { toast } from 'sonner'
+import { safeHttpUrl } from '@/lib/safe-url'
 
 export default function TemporaryExperienceDetailPage() {
   const { id } = useParams() as { id: string }
@@ -71,8 +72,8 @@ export default function TemporaryExperienceDetailPage() {
               <div className="small text-muted mb-3" style={{ whiteSpace: 'pre-wrap' }}>
                 {experience.social_media_text}
               </div>
-              {experience.social_media_url && (
-                <a href={experience.social_media_url} target="_blank" rel="noopener noreferrer">Visit Original Post</a>
+              {safeHttpUrl(experience.social_media_url) && (
+                <a href={safeHttpUrl(experience.social_media_url)} target="_blank" rel="noopener noreferrer">Visit Original Post</a>
               )}
             </Card.Body>
           </Card>

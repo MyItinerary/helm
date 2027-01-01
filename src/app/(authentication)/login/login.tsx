@@ -10,6 +10,7 @@ import { useRouter } from 'next/navigation'
 import InputGroupText from 'react-bootstrap/InputGroupText'
 import PasswordInput from '@/components/Form/PasswordInput'
 import { login } from '@/lib/auth'
+import { safeCallbackPath } from '@/lib/safe-url'
 import { useAuthStore } from '@/store/auth.store'
 
 export default function LoginForm({ callbackUrl }: { callbackUrl: string }) {
@@ -30,7 +31,7 @@ export default function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       const password = formData.get('password') as string
       const { admin, role } = await login(email, password)
       setAuth(admin, role)
-      router.push(callbackUrl || '/')
+      router.push(safeCallbackPath(callbackUrl))
     } catch (err: unknown) {
       const message = (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail
       setError(message ?? 'Invalid credentials. Please try again.')

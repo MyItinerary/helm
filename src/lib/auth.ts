@@ -13,8 +13,10 @@ export async function login(email: string, password: string): Promise<{ admin: A
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
   })
 
-  Cookies.set(TOKEN_COOKIE, data.access_token, { expires: 7, sameSite: 'strict' })
-  Cookies.set(ROLE_COOKIE, data.role, { expires: 7, sameSite: 'strict' })
+  // One day, and only over https when the portal is served over it.
+  const options = { expires: 1, sameSite: 'strict' as const, secure: window.location.protocol === 'https:' }
+  Cookies.set(TOKEN_COOKIE, data.access_token, options)
+  Cookies.set(ROLE_COOKIE, data.role, options)
 
   const { data: admin } = await api.get<Admin>('/admin/me')
 

@@ -1,12 +1,13 @@
 import { Col, Row } from 'react-bootstrap'
 import LoginForm from '@/app/(authentication)/login/login'
+import { safeCallbackPath } from '@/lib/safe-url'
 
-export default function Page({
+export default async function Page({
   searchParams,
 }: {
-  searchParams: { callbackUrl?: string }
+  searchParams: Promise<{ callbackUrl?: string }>
 }) {
-  const callbackUrl = searchParams.callbackUrl ?? '/'
+  const callbackUrl = safeCallbackPath((await searchParams).callbackUrl)
 
   return (
     <Row className="justify-content-center align-items-center px-3">
